@@ -9,12 +9,21 @@
     <string name="btn_exit">Keluar</string>
 
     <string name="terms_dialog_title">Syarat &amp; Ketentuan ExamPro</string>
-    <string name="terms_dialog_intro">Sebelum masuk ke mode keamanan ketat, baca dan setujui ketentuan ujian berikut:</string>
-    <string name="terms_rule_lock">Layar penuh aktif, tombol navigasi dan panel notifikasi dikunci selama ujian.</string>
-    <string name="terms_rule_honesty">Dilarang berpindah aplikasi, menekan tombol keluar paksa, atau mengambil tangkapan layar.</string>
-    <string name="terms_rule_device">Layar tetap menyala terang maksimal dan akses kamera dapat diminta bila halaman ujian memerlukannya.</string>
+    <string name="terms_dialog_intro">Sebelum masuk ke mode keamanan ketat, sematkan aplikasi terlebih dahulu dan setujui ketentuan berikut:</string>
+    <string name="terms_rule_pin_app">Wajib menyematkan layar (App Pinning): saat muncul dialog sistem "Aplikasi disematkan?", pilih Oke / Mengerti. Jika memilih Lain kali / Batal, tombol Lanjut tetap terkunci.</string>
+    <string name="terms_rule_lock">Layar penuh aktif, tombol navigasi, split-screen, dan panel notifikasi dikunci selama ujian.</string>
+    <string name="terms_rule_honesty">Dilarang berpindah aplikasi, menekan tombol keluar paksa, meng-copy soal, atau mengambil tangkapan layar.</string>
+    <string name="terms_rule_device">Layar tetap menyala terang maksimal serta izin kamera dan mikrofon dapat diminta oleh halaman ujian.</string>
     <string name="terms_rule_pin">Untuk mengakhiri ujian secara sah, tekan tombol Keluar dan masukkan PIN 12345.</string>
-    <string name="terms_agree_label">OK, saya menyetujui semua syarat &amp; ketentuan ExamPro.</string>
+    <string name="terms_pin_status_pending">Status Penyematan Layar: Belum Disematkan</string>
+    <string name="terms_pin_status_active">Status Penyematan Layar: Aktif &amp; Terkunci</string>
+    <string name="terms_pin_action_btn">Sematkan Layar Sekarang</string>
+    <string name="terms_pin_retry_hint">Penyematan layar belum aktif (jangan pilih Lain kali / Batal). Tekan Sematkan Layar Sekarang lalu pilih Oke / Mengerti.</string>
+    <string name="terms_pin_open_settings">Buka Pengaturan Keamanan</string>
+    <string name="terms_agree_label">Mengerti dan Oke, saya menyetujui semua syarat &amp; ketentuan ExamPro.</string>
+    <string name="exam_unpinned_title">Penyematan Layar Dibatalkan</string>
+    <string name="exam_unpinned_detail">Jagalah Kejujuran. Aplikasi harus tetap disematkan selama ujian berlangsung agar tidak dapat di-minimize.</string>
+    <string name="exam_repin_btn">Sematkan Layar Kembali</string>
 
     <string name="exam_honesty_warning">Jagalah Kejujuran</string>
     <string name="exam_honesty_detail">Mode ujian aktif. Jangan meninggalkan aplikasi atau menekan tombol navigasi sebelum ujian selesai.</string>

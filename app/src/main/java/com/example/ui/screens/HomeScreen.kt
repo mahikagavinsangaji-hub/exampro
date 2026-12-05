@@ -1,5 +1,11 @@
 package com.example.ui.screens
 
+import android.app.Activity
+import android.app.ActivityManager
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.Intent
+import android.provider.Settings
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.CubicBezierEasing
@@ -40,6 +46,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -54,6 +61,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -68,6 +76,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -79,10 +88,17 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.R
+import com.example.ui.theme.CrimsonAccent
+import com.example.ui.theme.CrimsonContainer
 import com.example.ui.theme.EmeraldContainer
 import com.example.ui.theme.EmeraldSuccess
+import com.example.ui.theme.OnCrimsonContainer
 import com.example.ui.theme.OnEmeraldContainer
+import kotlinx.coroutines.delay
 
 @Composable
 fun HomeScreen(
@@ -96,12 +112,45 @@ fun HomeScreen(
   val cyanGlow = tertiaryColor.copy(alpha = 0.08f)
   val dotColor = primaryColor.copy(alpha = 0.06f)
 
+  val context = LocalContext.current
+  val lifecycleOwner = LocalLifecycleOwner.current
+  val activity = remember(context) { context.findActivity() }
+
+  fun checkScreenPinned(): Boolean {
+    val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager ?: return false
+    return am.lockTaskModeState != ActivityManager.LOCK_TASK_MODE_NONE
+  }
+
   var showTermsDialog by remember { mutableStateOf(false) }
   var isTermsAccepted by remember { mutableStateOf(false) }
+  var isScreenPinned by remember { mutableStateOf(checkScreenPinned()) }
+  var hasAttemptedPin by remember { mutableStateOf(false) }
   var isEntered by remember { mutableStateOf(false) }
 
   LaunchedEffect(Unit) {
     isEntered = true
+  }
+
+  LaunchedEffect(showTermsDialog) {
+    if (showTermsDialog) {
+      isScreenPinned = checkScreenPinned()
+      while (true) {
+        delay(300L)
+        isScreenPinned = checkScreenPinned()
+      }
+    }
+  }
+
+  DisposableEffect(lifecycleOwner, showTermsDialog) {
+    val observer = LifecycleEventObserver { _, event ->
+      if (event == Lifecycle.Event.ON_RESUME && showTermsDialog) {
+        isScreenPinned = checkScreenPinned()
+      }
+    }
+    lifecycleOwner.lifecycle.addObserver(observer)
+    onDispose {
+      lifecycleOwner.lifecycle.removeObserver(observer)
+    }
   }
 
   val ctaInteractionSource = remember { MutableInteractionSource() }
@@ -271,6 +320,8 @@ fun HomeScreen(
             Button(
               onClick = {
                 isTermsAccepted = false
+                hasAttemptedPin = false
+                isScreenPinned = checkScreenPinned()
                 showTermsDialog = true
               },
               interactionSource = ctaInteractionSource,
@@ -417,15 +468,35 @@ fun HomeScreen(
   if (showTermsDialog) {
     ExamTermsDialog(
       accepted = isTermsAccepted,
+      isScreenPinned = isScreenPinned,
+      hasAttemptedPin = hasAttemptedPin,
       onAcceptedChange = { isTermsAccepted = it },
+      onRequestPin = {
+        hasAttemptedPin = true
+        runCatching { activity?.startLockTask() }
+        isScreenPinned = checkScreenPinned()
+      },
+      onOpenSecuritySettings = {
+        runCatching {
+          context.startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS))
+        }
+      },
       onDismiss = {
+        runCatching { activity?.stopLockTask() }
         showTermsDialog = false
         isTermsAccepted = false
+        hasAttemptedPin = false
+        isScreenPinned = checkScreenPinned()
       },
       onContinue = {
-        if (isTermsAccepted) {
+        val currentlyPinned = checkScreenPinned()
+        isScreenPinned = currentlyPinned
+        if (isTermsAccepted && currentlyPinned) {
           showTermsDialog = false
           onStartExam()
+        } else if (!currentlyPinned) {
+          hasAttemptedPin = true
+          runCatching { activity?.startLockTask() }
         }
       },
     )
@@ -435,12 +506,17 @@ fun HomeScreen(
 @Composable
 private fun ExamTermsDialog(
   accepted: Boolean,
+  isScreenPinned: Boolean,
+  hasAttemptedPin: Boolean,
   onAcceptedChange: (Boolean) -> Unit,
+  onRequestPin: () -> Unit,
+  onOpenSecuritySettings: () -> Unit,
   onDismiss: () -> Unit,
   onContinue: () -> Unit,
 ) {
   val rules =
     listOf(
+      stringResource(R.string.terms_rule_pin_app),
       stringResource(R.string.terms_rule_lock),
       stringResource(R.string.terms_rule_honesty),
       stringResource(R.string.terms_rule_device),
@@ -569,6 +645,129 @@ private fun ExamTermsDialog(
             }
           }
 
+          // Screen Pinning status & trigger card (must be active before Lanjut is enabled)
+          val pinCardBg by
+            animateColorAsState(
+              targetValue =
+                when {
+                  isScreenPinned -> EmeraldContainer
+                  hasAttemptedPin -> CrimsonContainer.copy(alpha = 0.72f)
+                  else -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+                },
+              animationSpec = tween(220),
+              label = "pin_card_bg",
+            )
+          val pinCardBorder by
+            animateColorAsState(
+              targetValue =
+                when {
+                  isScreenPinned -> EmeraldSuccess
+                  hasAttemptedPin -> CrimsonAccent.copy(alpha = 0.75f)
+                  else -> MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+                },
+              animationSpec = tween(220),
+              label = "pin_card_border",
+            )
+
+          Surface(
+            shape = RoundedCornerShape(18.dp),
+            color = pinCardBg,
+            border = BorderStroke(if (isScreenPinned) 1.5.dp else 1.dp, pinCardBorder),
+            modifier = Modifier.fillMaxWidth().testTag("terms_pin_status_card"),
+          ) {
+            Column(
+              modifier = Modifier.padding(14.dp),
+              verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+              Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+              ) {
+                Icon(
+                  imageVector =
+                    when {
+                      isScreenPinned -> Icons.Default.CheckCircle
+                      hasAttemptedPin -> Icons.Default.Warning
+                      else -> Icons.Default.Lock
+                    },
+                  contentDescription = null,
+                  tint =
+                    when {
+                      isScreenPinned -> EmeraldSuccess
+                      hasAttemptedPin -> CrimsonAccent
+                      else -> MaterialTheme.colorScheme.primary
+                    },
+                  modifier = Modifier.size(20.dp),
+                )
+                Text(
+                  text =
+                    stringResource(
+                      if (isScreenPinned) R.string.terms_pin_status_active else R.string.terms_pin_status_pending,
+                    ),
+                  style = MaterialTheme.typography.labelLarge,
+                  fontWeight = FontWeight.Bold,
+                  color =
+                    when {
+                      isScreenPinned -> OnEmeraldContainer
+                      hasAttemptedPin -> OnCrimsonContainer
+                      else -> MaterialTheme.colorScheme.onSurface
+                    },
+                )
+              }
+
+              if (!isScreenPinned) {
+                if (hasAttemptedPin) {
+                  Text(
+                    text = stringResource(R.string.terms_pin_retry_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = OnCrimsonContainer,
+                  )
+                }
+
+                Button(
+                  onClick = onRequestPin,
+                  shape = RoundedCornerShape(14.dp),
+                  colors =
+                    ButtonDefaults.buttonColors(
+                      containerColor = if (hasAttemptedPin) CrimsonAccent else MaterialTheme.colorScheme.primary,
+                      contentColor = MaterialTheme.colorScheme.onPrimary,
+                    ),
+                  modifier =
+                    Modifier.fillMaxWidth()
+                      .heightIn(min = 48.dp)
+                      .testTag("terms_pin_action_button"),
+                ) {
+                  Icon(
+                    imageVector = Icons.Default.Lock,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                  )
+                  Spacer(modifier = Modifier.width(8.dp))
+                  Text(
+                    text = stringResource(R.string.terms_pin_action_btn),
+                    fontWeight = FontWeight.Bold,
+                  )
+                }
+
+                if (hasAttemptedPin) {
+                  OutlinedButton(
+                    onClick = onOpenSecuritySettings,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier =
+                      Modifier.fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("terms_open_settings_button"),
+                  ) {
+                    Text(
+                      text = stringResource(R.string.terms_pin_open_settings),
+                      fontWeight = FontWeight.SemiBold,
+                    )
+                  }
+                }
+              }
+            }
+          }
+
           // Interactive OK / Agree toggle card (minimum 48dp touch target)
           Surface(
             onClick = { onAcceptedChange(!accepted) },
@@ -631,7 +830,7 @@ private fun ExamTermsDialog(
 
             Button(
               onClick = onContinue,
-              enabled = accepted,
+              enabled = accepted && isScreenPinned,
               shape = RoundedCornerShape(16.dp),
               colors =
                 ButtonDefaults.buttonColors(
@@ -654,3 +853,10 @@ private fun ExamTermsDialog(
     }
   }
 }
+
+private tailrec fun Context.findActivity(): Activity? =
+  when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+  }

@@ -50,6 +50,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -60,6 +61,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -72,6 +74,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -112,6 +115,7 @@ import com.example.ui.theme.CrimsonContainer
 import com.example.ui.theme.EmeraldSuccess
 import com.example.ui.theme.OnCrimsonContainer
 import java.util.UUID
+import kotlinx.coroutines.delay
 
 private data class ExamTabState(
   val id: String = UUID.randomUUID().toString(),
@@ -152,6 +156,7 @@ fun ExamScreen(
       activity?.let { it.isInMultiWindowMode || it.isInPictureInPictureMode } == true,
     )
   }
+  var isScreenUnpinned by remember { mutableStateOf(false) }
   var securityGraceStartAt by remember { mutableLongStateOf(System.currentTimeMillis()) }
   var lastOverlayToastAt by remember { mutableLongStateOf(0L) }
 
@@ -164,6 +169,11 @@ fun ExamScreen(
 
   fun checkMultiWindowMode(): Boolean =
     activity?.let { it.isInMultiWindowMode || it.isInPictureInPictureMode } == true
+
+  fun checkScreenPinned(): Boolean {
+    val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager ?: return false
+    return am.lockTaskModeState != ActivityManager.LOCK_TASK_MODE_NONE
+  }
 
   fun applyImmersiveMode() {
     val window = activity?.window ?: return
@@ -192,6 +202,23 @@ fun ExamScreen(
       if (am?.lockTaskModeState == ActivityManager.LOCK_TASK_MODE_NONE) {
         activity?.startLockTask()
       }
+    }
+    if (checkScreenPinned()) {
+      isScreenUnpinned = false
+    }
+  }
+
+  LaunchedEffect(authorizedExit, isExternalLaunchSuspended, isSystemPromptSuspended) {
+    if (!authorizedExit && !isExternalLaunchSuspended && !isSystemPromptSuspended) {
+      while (true) {
+        delay(600L)
+        val pastGrace = (System.currentTimeMillis() - securityGraceStartAt) > 1500L
+        if (pastGrace) {
+          isScreenUnpinned = !checkScreenPinned()
+        }
+      }
+    } else {
+      isScreenUnpinned = false
     }
   }
 
@@ -470,6 +497,9 @@ fun ExamScreen(
             activateExamSecurity()
           } else {
             applyImmersiveMode()
+            if (!authorizedExit && !isSystemPromptSuspended) {
+              isScreenUnpinned = !checkScreenPinned()
+            }
           }
         } else {
           val pastGracePeriod = (System.currentTimeMillis() - securityGraceStartAt) > 2500L
@@ -496,6 +526,9 @@ fun ExamScreen(
             activateExamSecurity()
           } else {
             applyImmersiveMode()
+            if (!authorizedExit && !isSystemPromptSuspended) {
+              isScreenUnpinned = !checkScreenPinned()
+            }
           }
         }
         Lifecycle.Event.ON_PAUSE,
@@ -632,7 +665,7 @@ fun ExamScreen(
             }
           }
           Text(
-            text = currentTab?.errorText.orEmpty(),
+            text = currentTab.errorText.orEmpty(),
             style = MaterialTheme.typography.bodyMedium,
             textAlign = TextAlign.Center,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -735,6 +768,93 @@ fun ExamScreen(
                 color = OnCrimsonContainer,
                 textAlign = TextAlign.Center,
               )
+            }
+          }
+        }
+      }
+    }
+
+    // Full-screen blocker when Screen Pinning (LockTask) is cancelled mid-exam
+    if (
+      isScreenUnpinned &&
+      !isSplitScreenActive &&
+      !authorizedExit &&
+      !isExternalLaunchSuspended &&
+      !isSystemPromptSuspended
+    ) {
+      Surface(
+        color = MaterialTheme.colorScheme.background,
+        modifier =
+          Modifier.fillMaxSize()
+            .testTag("unpinned_screen_blocker"),
+      ) {
+        Box(
+          modifier = Modifier.fillMaxSize().padding(24.dp),
+          contentAlignment = Alignment.Center,
+        ) {
+          Surface(
+            shape = RoundedCornerShape(28.dp),
+            color = CrimsonContainer,
+            tonalElevation = 8.dp,
+            border = BorderStroke(1.5.dp, CrimsonAccent.copy(alpha = 0.55f)),
+            modifier = Modifier.fillMaxWidth(),
+          ) {
+            Column(
+              modifier = Modifier.padding(24.dp),
+              horizontalAlignment = Alignment.CenterHorizontally,
+              verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+              Surface(
+                shape = CircleShape,
+                color = CrimsonAccent.copy(alpha = 0.14f),
+                modifier = Modifier.size(56.dp),
+              ) {
+                Box(contentAlignment = Alignment.Center) {
+                  Icon(
+                    imageVector = Icons.Default.Lock,
+                    contentDescription = null,
+                    tint = CrimsonAccent,
+                    modifier = Modifier.size(30.dp),
+                  )
+                }
+              }
+              Text(
+                text = stringResource(R.string.exam_unpinned_title),
+                style = MaterialTheme.typography.titleLarge,
+                color = OnCrimsonContainer,
+                fontWeight = FontWeight.ExtraBold,
+                textAlign = TextAlign.Center,
+              )
+              Text(
+                text = stringResource(R.string.exam_unpinned_detail),
+                style = MaterialTheme.typography.bodyMedium,
+                color = OnCrimsonContainer,
+                textAlign = TextAlign.Center,
+              )
+              Button(
+                onClick = { activateExamSecurity() },
+                shape = RoundedCornerShape(16.dp),
+                colors =
+                  ButtonDefaults.buttonColors(
+                    containerColor = CrimsonAccent,
+                    contentColor = Color.White,
+                  ),
+                modifier =
+                  Modifier.fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .testTag("exam_repin_button"),
+              ) {
+                Icon(
+                  imageVector = Icons.Default.Lock,
+                  contentDescription = null,
+                  modifier = Modifier.size(18.dp),
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                  text = stringResource(R.string.exam_repin_btn),
+                  fontWeight = FontWeight.Bold,
+                )
+              }
             }
           }
         }
