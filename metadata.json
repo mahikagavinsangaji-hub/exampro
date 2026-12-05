@@ -1,0 +1,6 @@
+{
+  "name": "ExamPro",
+  "description": "Aplikasi Exam Browser aman untuk pelaksanaan ujian berbasis web.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

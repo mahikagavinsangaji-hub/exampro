@@ -1,0 +1,36 @@
+<resources>
+    <string name="app_name">ExamPro</string>
+    <string name="app_subtitle">Portal Ujian Aman &amp; Terkendali</string>
+    <string name="default_exam_url">https://gerbang-ujian-token.ai.studio/</string>
+
+    <string name="btn_exam_participant">Peserta Ujian</string>
+    <string name="btn_cancel">Batal</string>
+    <string name="btn_continue">Lanjut</string>
+    <string name="btn_exit">Keluar</string>
+
+    <string name="terms_dialog_title">Syarat &amp; Ketentuan ExamPro</string>
+    <string name="terms_dialog_intro">Sebelum masuk ke mode keamanan ketat, baca dan setujui ketentuan ujian berikut:</string>
+    <string name="terms_rule_lock">Layar penuh aktif, tombol navigasi dan panel notifikasi dikunci selama ujian.</string>
+    <string name="terms_rule_honesty">Dilarang berpindah aplikasi, menekan tombol keluar paksa, atau mengambil tangkapan layar.</string>
+    <string name="terms_rule_device">Layar tetap menyala terang maksimal dan akses kamera dapat diminta bila halaman ujian memerlukannya.</string>
+    <string name="terms_rule_pin">Untuk mengakhiri ujian secara sah, tekan tombol Keluar dan masukkan PIN 12345.</string>
+    <string name="terms_agree_label">OK, saya menyetujui semua syarat &amp; ketentuan ExamPro.</string>
+
+    <string name="exam_honesty_warning">Jagalah Kejujuran</string>
+    <string name="exam_honesty_detail">Mode ujian aktif. Jangan meninggalkan aplikasi atau menekan tombol navigasi sebelum ujian selesai.</string>
+    <string name="exam_pin_exit_title">Keluar dari Mode Ujian</string>
+    <string name="exam_pin_exit_prompt">Masukkan PIN keluar untuk mengakhiri sesi ujian.</string>
+    <string name="exam_wrong_pin">PIN salah. Jagalah Kejujuran.</string>
+
+    <string name="camera_permission_denied">Izin kamera ditolak. Fitur kamera pada halaman ujian tidak dapat digunakan.</string>
+    <string name="mic_permission_denied">Izin mikrofon ditolak. Fitur audio/tes lisan pada halaman ujian tidak dapat digunakan.</string>
+    <string name="media_permission_denied">Izin kamera atau mikrofon ditolak oleh pengguna.</string>
+    <string name="download_started">Mengunduh berkas: %1$s</string>
+    <string name="download_failed">Gagal mengunduh berkas. Hanya tautan HTTPS yang diizinkan.</string>
+    <string name="split_screen_warning_title">Mode Layar Terbagi Terdeteksi</string>
+    <string name="split_screen_warning_detail">ExamPro melarang mode Split-Screen atau jendela mengambang selama ujian. Kembalikan aplikasi ke layar penuh untuk melanjutkan ujian.</string>
+    <string name="overlay_detected_warning">Aplikasi melayang (overlay) terdeteksi. Tutup jendela lain terlebih dahulu.</string>
+    <string name="external_app_open_error">Aplikasi tujuan tidak tersedia di perangkat ini.</string>
+    <string name="exit_pin_info">PIN Keluar: 12345</string>
+    <string name="footer_credit">create by mahika tech</string>
+</resources>
